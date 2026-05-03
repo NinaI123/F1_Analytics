@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>F1 Car Identifier</title>
+
+    <style>
+        /* General Styles */
+        body {
+            background-color: #121212;
+            color: white;
+            font-family: 'Rajdhani', sans-serif;
+            text-align: center;
+            padding: 20px;
+        }
+
+        h1 {
+            color: #ff1e00;
+            font-size: 2.5rem;
+            text-transform: uppercase;
+        }
+
+        /* Form Styling */
+        form {
+            background: rgba(255, 255, 255, 0.1);
+            padding: 20px;
+            border-radius: 10px;
+            width: 50%;
+            margin: auto;
+            backdrop-filter: blur(10px);
+        }
+
+        label {
+            font-size: 1.2rem;
+            font-weight: bold;
+            display: block;
+            margin-top: 10px;
+        }
+
+        input {
+            width: 90%;
+            padding: 10px;
+            margin: 5px 0;
+            font-size: 1rem;
+            border: none;
+            outline: none;
+            border-radius: 5px;
+        }
+
+        button {
+            background: linear-gradient(45deg, #ff1e00, #ff6a00);
+            color: white;
+            border: none;
+            padding: 12px 20px;
+            font-size: 1.2rem;
+            font-weight: bold;
+            text-transform: uppercase;
+            border-radius: 5px;
+            cursor: pointer;
+            transition: 0.3s ease-in-out;
+            margin-top: 15px;
+        }
+
+        button:hover {
+            transform: scale(1.1);
+            box-shadow: 0px 0px 10px #ff1e00;
+        }
+
+        /* Prediction Result */
+        h2 {
+            background: rgba(255, 30, 0, 0.2);
+            padding: 10px;
+            border-radius: 5px;
+            display: inline-block;
+            margin-top: 20px;
+        }
+    </style>
+</head>
+<body>
+    <h1>Lap Prediction Model</h1>
+    <form method="POST" enctype="multipart/form-data">
+        <label for="f1car">Please upload an image of an F1 car for prediction:</label><br>
+        <input type="file" id="f1car" name="f1car" accept="image/png, image/jpeg, image/jpg" />
+        <br><br>
+        <input type="submit" value="Submit Image" />
+    </form>
+    
+    {% if result1 %}
+    <h2>Predicted F1 Car Team: <strong>{{ result1 }}</strong></h2>
+    {% endif %}
+</body>
+</html>

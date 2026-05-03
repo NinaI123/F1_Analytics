@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>F1 Lap Prediction</title>
+
+    <style>
+        /* General Styles */
+        body {
+            background-color: #121212;
+            color: white;
+            font-family: 'Rajdhani', sans-serif;
+            text-align: center;
+            padding: 20px;
+        }
+
+        h1 {
+            color: #ff1e00;
+            font-size: 2.5rem;
+            text-transform: uppercase;
+        }
+
+        /* Form Styling */
+        form {
+            background: rgba(255, 255, 255, 0.1);
+            padding: 20px;
+            border-radius: 10px;
+            width: 50%;
+            margin: auto;
+            backdrop-filter: blur(10px);
+        }
+
+        label {
+            font-size: 1.2rem;
+            font-weight: bold;
+            display: block;
+            margin-top: 10px;
+        }
+
+        input {
+            width: 90%;
+            padding: 10px;
+            margin: 5px 0;
+            font-size: 1rem;
+            border: none;
+            outline: none;
+            border-radius: 5px;
+        }
+
+        button {
+            background: linear-gradient(45deg, #ff1e00, #ff6a00);
+            color: white;
+            border: none;
+            padding: 12px 20px;
+            font-size: 1.2rem;
+            font-weight: bold;
+            text-transform: uppercase;
+            border-radius: 5px;
+            cursor: pointer;
+            transition: 0.3s ease-in-out;
+            margin-top: 15px;
+        }
+
+        button:hover {
+            transform: scale(1.1);
+            box-shadow: 0px 0px 10px #ff1e00;
+        }
+
+        /* Prediction Result */
+        h2 {
+            background: rgba(255, 30, 0, 0.2);
+            padding: 10px;
+            border-radius: 5px;
+            display: inline-block;
+            margin-top: 20px;
+        }
+    </style>
+</head>
+
+<body>
+    <h1>Lap Prediction Model</h1>
+    <form method="POST">
+        <label for="year">Year:</label>
+        <input type="text" name="year" id="year" required><br>
+
+        <label for="gp">Grand Prix:</label>
+        <input type="text" name="gp" id="gp" required><br>
+
+        <label for="session_type">Session Type:</label>
+        <input type="text" name="session_type" id="session_type" required><br>
+
+        <label for="driver">Driver:</label>
+        <input type="text" name="driver" id="driver" required><br>
+
+        <label for ="lapNumber">Lap Number:</label>
+        <input type = "number" name = "lapNumber" id = "lapNumber" required><br>
+
+        <label for = "stint">Stint:</label>
+        <input type = "number" name = "stint" id = "stint" required><br>
+
+        <label for = "compound">Tyre Compound:</label>
+        <input type = "text" name = "compound" id = "compound" required><br>
+
+        <label for = "airtemp">Air Temperature:</label>
+        <input type = "number" name = "airtemp" id ="airtemp" step="0.1" required><br>
+
+        <label for = "humidity">Humidity:</label>
+        <input type = "number" name = "humidity" id = "humidity" step="0.1" required><br>
+
+        <label for = "tracktemp">Track Temperature:</label>
+        <input type = "number" name = "tracktemp" id = "tracktemp" step="0.1" required><br>
+
+        <label for = "tyrelife">Tyre Life:</label>
+        <input type = "number" name = "tyrelife" id = "tyrelife" required><br>
+
+        <label for = "speedI1">SpeedI1:</label>
+        <input type = "number" name = "speedI1" id = "speedI1" step="0.1" required><br>
+
+        <label for = "speedI2">SpeedI2:</label>
+        <input type = "number" name = "speedI2" id = "speedI2" step="0.1" required><br>
+
+        <label for = "speedFL">SpeedFL:</label>
+        <input type = "number" name = "speedFL" id = "speedFL" step="0.1" required><br>
+        
+        <button type="submit">Generate Prediciton:</button>
+
+    </form>
+    {% if result %}
+    <h2>The predicted result is: <strong>{{ result }}</strong></h2>
+    {% endif %}
+</body>
+</html>

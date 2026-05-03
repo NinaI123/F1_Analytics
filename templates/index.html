@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>F1 Speed Plot</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background-color: #121212;
+            color: #ffffff;
+            text-align: center;
+            padding: 20px;
+        }
+        h1 {
+            color: #ff1e00;
+            font-size: 2.5rem;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            margin-bottom: 20px;
+        }
+        form {
+            background-color: #1e1e1e;
+            padding: 20px;
+            border-radius: 10px;
+            width: 50%;
+            margin: auto;
+            box-shadow: 0 0 15px rgba(255, 30, 0, 0.5);
+        }
+        label {
+            display: block;
+            font-weight: bold;
+            margin: 10px 0 5px;
+        }
+        input {
+            width: 90%;
+            padding: 10px;
+            margin-bottom: 10px;
+            border: 1px solid #ff1e00;
+            border-radius: 5px;
+            background-color: #252525;
+            color: white;
+        }
+        button {
+            background-color: #ff1e00;
+            color: white;
+            font-size: 1rem;
+            padding: 10px 20px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            margin-top: 10px;
+            transition: 0.3s;
+        }
+        button:hover {
+            background-color: #d41900;
+        }
+        .result {
+            font-size: 1.5rem;
+            margin-top: 20px;
+            color: #ffcc00;
+        }
+        .graph-container {
+            margin-top: 20px;
+            background-color: #1e1e1e;
+            padding: 20px;
+            border-radius: 10px;
+            width: 60%;
+            margin: auto;
+            box-shadow: 0 0 15px rgba(255, 30, 0, 0.5);
+        }
+        .error {
+            color: #ff4c4c;
+            font-size: 1.2rem;
+            margin-top: 10px;
+        }
+    </style>
+</head>
+<body>
+    <h1>F1 Speed Plot</h1>
+    <form method="POST">
+        <label for="year">Year:</label>
+        <input type="text" name="year" id="year" required><br>
+
+        <label for="gp">Grand Prix:</label>
+        <input type="text" name="gp" id="gp" required><br>
+
+        <label for="session_type">Session Type:</label>
+        <input type="text" name="session_type" id="session_type" required><br>
+
+        <label for="driver">Driver:</label>
+        <input type="text" name="driver" id="driver" required><br>
+
+        <label for="lap_number">Lap Number:</label>
+        <input type="number" name="lap_number" id="lap_number" required><br>
+
+        <button type="submit">Generate Plot</button>
+    </form>
+    {% if graph0_html %}
+        <div class="graph-container">
+            {{ graph0_html | safe }}
+        </div>
+    {% endif %}
+
+    {% if graph_html %}
+        <div class="graph-container">
+            {{ graph_html | safe }}
+        </div>
+    {% endif %}
+
+    {% if graph2_html %}
+        <div class="graph-container">
+            {{ graph2_html | safe }}
+        </div>
+    {% endif %}
+
+    {% if graph3_html %}
+        <div class="graph-container">
+            {{ graph3_html | safe }}
+        </div>
+    {% endif %}
+
+    {% if graph4_html %}
+        <div class="graph-container">
+            {{ graph4_html | safe }}
+        </div>
+    {% endif %}
+
+    {% if graph5_html %}
+        <div class="graph-container">
+            {{ graph5_html | safe }}
+        </div>
+    {% endif %}
+
+    {% if graph6_html %}
+        <div class="graph-container">
+            {{ graph6_html | safe }}
+        </div>
+    {% endif %}
+
+    {% if error_message %}
+        <p class="error">{{ error_message }}</p>
+    {% endif %}
+    
+</body>
+</html>

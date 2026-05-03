@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>F1 Top 3 Predictor</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            text-align: center;
+            margin: 50px;
+        }
+        input {
+            padding: 10px;
+            font-size: 16px;
+        }
+        button {
+            padding: 10px 15px;
+            font-size: 16px;
+            cursor: pointer;
+        }
+        #result {
+            margin-top: 20px;
+            font-size: 18px;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+
+    <h2>F1 Top 3 Predictor</h2>
+    <p>Enter a driver's starting position to predict their chance of finishing in the top 3.</p>
+
+    <input type="number" id="startPosition" placeholder="Enter starting position">
+    <button onclick="predictTop3()">Predict</button>
+    <div id="result"></div>
+
+    <script>
+        function predictTop3() {
+            let position = document.getElementById("startPosition").value;
+            
+            // Check if the input is valid
+            if (position === "") {
+                alert("Please enter a starting position.");
+                return;
+            }
+    
+            // Make the API call to the FastAPI backend
+            fetch(`http://127.0.0.1:8000/predict_top3/?start_position=${position}`)
+            .then(response => {
+                if (!response.ok) {
+                    throw new Error("Network response was not ok");
+                }
+                return response.json();
+            })
+            .then(data => {
+                // Display the result on the HTML page
+                document.getElementById("result").innerText = 
+                    `Prediction: ${data['Top 3 Finish Probability']}`;
+            })
+            .catch(error => {
+                console.error("Error:", error);
+                document.getElementById("result").innerText = "Error fetching prediction.";
+            });
+        }
+    </script>
+
+</body>
+</html>
