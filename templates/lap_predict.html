@@ -4,130 +4,291 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>F1 Lap Prediction</title>
-
     <style>
-        /* General Styles */
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
         body {
             background-color: #121212;
             color: white;
-            font-family: 'Rajdhani', sans-serif;
-            text-align: center;
-            padding: 20px;
+            font-family: 'Rajdhani', Arial, sans-serif;
+            padding: 24px;
         }
 
         h1 {
             color: #ff1e00;
-            font-size: 2.5rem;
+            font-size: 2.2rem;
             text-transform: uppercase;
+            letter-spacing: 3px;
+            text-align: center;
+            margin-bottom: 28px;
         }
 
-        /* Form Styling */
         form {
-            background: rgba(255, 255, 255, 0.1);
-            padding: 20px;
-            border-radius: 10px;
-            width: 50%;
-            margin: auto;
+            background: rgba(255, 255, 255, 0.06);
+            padding: 28px;
+            border-radius: 12px;
+            max-width: 640px;
+            margin: 0 auto;
             backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            box-shadow: 0 0 24px rgba(255, 30, 0, 0.15);
+        }
+
+        .form-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 14px;
+        }
+
+        .form-group {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+
+        .form-group.full {
+            grid-column: 1 / -1;
         }
 
         label {
-            font-size: 1.2rem;
+            font-size: 0.78rem;
             font-weight: bold;
-            display: block;
-            margin-top: 10px;
+            color: #aaa;
+            text-transform: uppercase;
+            letter-spacing: 1px;
         }
 
-        input {
-            width: 90%;
-            padding: 10px;
-            margin: 5px 0;
-            font-size: 1rem;
-            border: none;
+        input, select {
+            width: 100%;
+            padding: 10px 12px;
+            font-size: 0.95rem;
+            border: 1px solid #333;
+            border-radius: 6px;
+            background: #1e1e1e;
+            color: white;
             outline: none;
-            border-radius: 5px;
+            transition: border-color 0.2s;
+            appearance: none;
+            -webkit-appearance: none;
         }
 
-        button {
+        select {
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%23888' d='M6 8L1 3h10z'/%3E%3C/svg%3E");
+            background-repeat: no-repeat;
+            background-position: right 12px center;
+            padding-right: 32px;
+            cursor: pointer;
+        }
+
+        select option {
+            background: #1e1e1e;
+            color: white;
+        }
+
+        input:focus, select:focus {
+            border-color: #ff1e00;
+        }
+
+        .section-divider {
+            grid-column: 1 / -1;
+            border: none;
+            border-top: 1px solid #2a2a2a;
+            margin: 4px 0;
+        }
+
+        .section-label {
+            grid-column: 1 / -1;
+            font-size: 0.72rem;
+            font-weight: bold;
+            color: #555;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            margin-top: 4px;
+        }
+
+        .btn-row {
+            margin-top: 20px;
+            text-align: center;
+        }
+
+        button[type="submit"] {
             background: linear-gradient(45deg, #ff1e00, #ff6a00);
             color: white;
             border: none;
-            padding: 12px 20px;
-            font-size: 1.2rem;
+            padding: 12px 32px;
+            font-size: 1.1rem;
             font-weight: bold;
             text-transform: uppercase;
-            border-radius: 5px;
+            letter-spacing: 1px;
+            border-radius: 6px;
             cursor: pointer;
-            transition: 0.3s ease-in-out;
-            margin-top: 15px;
+            transition: transform 0.2s, box-shadow 0.2s;
         }
 
-        button:hover {
-            transform: scale(1.1);
-            box-shadow: 0px 0px 10px #ff1e00;
+        button[type="submit"]:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 0 16px rgba(255, 30, 0, 0.5);
         }
 
-        /* Prediction Result */
-        h2 {
-            background: rgba(255, 30, 0, 0.2);
-            padding: 10px;
-            border-radius: 5px;
-            display: inline-block;
-            margin-top: 20px;
+        .result-box {
+            max-width: 640px;
+            margin: 24px auto 0;
+            background: rgba(255, 30, 0, 0.12);
+            border: 1px solid rgba(255, 30, 0, 0.3);
+            border-radius: 10px;
+            padding: 20px;
+            text-align: center;
+        }
+
+        .result-box p {
+            font-size: 0.9rem;
+            color: #aaa;
+            margin-bottom: 6px;
+        }
+
+        .result-box strong {
+            font-size: 2rem;
+            color: #ff1e00;
+            letter-spacing: 2px;
+        }
+
+        .result-box .result-label {
+            font-size: 0.8rem;
+            color: #666;
+            margin-top: 4px;
         }
     </style>
 </head>
-
 <body>
     <h1>Lap Prediction Model</h1>
-    <form method="POST">
-        <label for="year">Year:</label>
-        <input type="text" name="year" id="year" required><br>
 
-        <label for="gp">Grand Prix:</label>
-        <input type="text" name="gp" id="gp" required><br>
+    <form method="POST" action="/lapPrediction">
 
-        <label for="session_type">Session Type:</label>
-        <input type="text" name="session_type" id="session_type" required><br>
+        <div class="form-grid">
 
-        <label for="driver">Driver:</label>
-        <input type="text" name="driver" id="driver" required><br>
+            <!-- ── Session identifiers ──────────────────────────────────── -->
+            <span class="section-label">Session</span>
+            <hr class="section-divider">
 
-        <label for ="lapNumber">Lap Number:</label>
-        <input type = "number" name = "lapNumber" id = "lapNumber" required><br>
+            <div class="form-group">
+                <label for="year">Year</label>
+                <input type="number" name="year" id="year" placeholder="2024" min="2020" max="2026" required>
+            </div>
 
-        <label for = "stint">Stint:</label>
-        <input type = "number" name = "stint" id = "stint" required><br>
+            <div class="form-group">
+                <label for="session_type">Session Type</label>
+                <input type="text" name="session_type" id="session_type" value="R" placeholder="R" required>
+            </div>
 
-        <label for = "compound">Tyre Compound:</label>
-        <input type = "text" name = "compound" id = "compound" required><br>
+            <!-- GP dropdown — populated from the encoder's known classes -->
+            <div class="form-group full">
+                <label for="gp">Grand Prix</label>
+                <select name="gp" id="gp" required>
+                    <option value="">— Select a Grand Prix —</option>
+                    {% for gp in known_gps %}
+                    <option value="{{ gp }}">{{ gp }}</option>
+                    {% endfor %}
+                </select>
+            </div>
 
-        <label for = "airtemp">Air Temperature:</label>
-        <input type = "number" name = "airtemp" id ="airtemp" step="0.1" required><br>
+            <!-- Driver dropdown -->
+            <div class="form-group full">
+                <label for="driver">Driver</label>
+                <select name="driver" id="driver" required>
+                    <option value="">— Select a Driver —</option>
+                    {% for d in known_drivers %}
+                    <option value="{{ d }}">{{ d }}</option>
+                    {% endfor %}
+                </select>
+            </div>
 
-        <label for = "humidity">Humidity:</label>
-        <input type = "number" name = "humidity" id = "humidity" step="0.1" required><br>
+            <!-- ── Lap details ───────────────────────────────────────────── -->
+            <span class="section-label">Lap Details</span>
+            <hr class="section-divider">
 
-        <label for = "tracktemp">Track Temperature:</label>
-        <input type = "number" name = "tracktemp" id = "tracktemp" step="0.1" required><br>
+            <div class="form-group">
+                <label for="lapNumber">Lap Number</label>
+                <input type="number" name="lapNumber" id="lapNumber" placeholder="10" min="1" required>
+            </div>
 
-        <label for = "tyrelife">Tyre Life:</label>
-        <input type = "number" name = "tyrelife" id = "tyrelife" required><br>
+            <div class="form-group">
+                <label for="stint">Stint</label>
+                <input type="number" name="stint" id="stint" placeholder="1" min="1" required>
+            </div>
 
-        <label for = "speedI1">SpeedI1:</label>
-        <input type = "number" name = "speedI1" id = "speedI1" step="0.1" required><br>
+            <!-- Compound dropdown -->
+            <div class="form-group">
+                <label for="compound">Tyre Compound</label>
+                <select name="compound" id="compound" required>
+                    <option value="">— Select —</option>
+                    {% for c in known_compounds %}
+                    <option value="{{ c }}">{{ c }}</option>
+                    {% endfor %}
+                </select>
+            </div>
 
-        <label for = "speedI2">SpeedI2:</label>
-        <input type = "number" name = "speedI2" id = "speedI2" step="0.1" required><br>
+            <div class="form-group">
+                <label for="tyrelife">Tyre Life (laps)</label>
+                <input type="number" name="tyrelife" id="tyrelife" placeholder="12" min="0" required>
+            </div>
 
-        <label for = "speedFL">SpeedFL:</label>
-        <input type = "number" name = "speedFL" id = "speedFL" step="0.1" required><br>
-        
-        <button type="submit">Generate Prediciton:</button>
+            <!-- ── Speed trap readings ───────────────────────────────────── -->
+            <span class="section-label">Speed Traps (km/h)</span>
+            <hr class="section-divider">
+
+            <div class="form-group">
+                <label for="speedI1">Speed I1</label>
+                <input type="number" name="speedI1" id="speedI1" step="0.1" placeholder="310.5" required>
+            </div>
+
+            <div class="form-group">
+                <label for="speedI2">Speed I2</label>
+                <input type="number" name="speedI2" id="speedI2" step="0.1" placeholder="285.0" required>
+            </div>
+
+            <div class="form-group full">
+                <label for="speedFL">Speed Finish Line</label>
+                <input type="number" name="speedFL" id="speedFL" step="0.1" placeholder="295.0" required>
+            </div>
+
+            <!-- ── Weather conditions ────────────────────────────────────── -->
+            <span class="section-label">Weather</span>
+            <hr class="section-divider">
+
+            <div class="form-group">
+                <label for="airtemp">Air Temp (°C)</label>
+                <input type="number" name="airtemp" id="airtemp" step="0.1" placeholder="24.0" required>
+            </div>
+
+            <div class="form-group">
+                <label for="tracktemp">Track Temp (°C)</label>
+                <input type="number" name="tracktemp" id="tracktemp" step="0.1" placeholder="38.0" required>
+            </div>
+
+            <div class="form-group">
+                <label for="humidity">Humidity (%)</label>
+                <input type="number" name="humidity" id="humidity" step="0.1" placeholder="55.0" min="0" max="100" required>
+            </div>
+
+        </div>
+
+        <div class="btn-row">
+            <button type="submit">Generate Prediction</button>
+        </div>
 
     </form>
+
     {% if result %}
-    <h2>The predicted result is: <strong>{{ result }}</strong></h2>
+    <div class="result-box">
+        <p>Predicted Lap Time</p>
+        {% if result is string and result.startswith('Input error') %}
+            <strong style="font-size:1.1rem; color:#ff6b6b;">{{ result }}</strong>
+        {% else %}
+            <strong>{{ result }}s</strong>
+            <div class="result-label">seconds (Race pace estimate)</div>
+        {% endif %}
+    </div>
     {% endif %}
+
 </body>
 </html>

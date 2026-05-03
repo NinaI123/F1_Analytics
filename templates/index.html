@@ -3,144 +3,340 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>F1 Speed Plot</title>
+    <title>F1 Telemetry Dashboard</title>
+    <script src="https://cdn.plot.ly/plotly-2.32.0.min.js"></script>
     <style>
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
         body {
             font-family: Arial, sans-serif;
-            background-color: #121212;
+            background-color: #0d0d0d;
             color: #ffffff;
-            text-align: center;
-            padding: 20px;
+            padding: 24px;
         }
+
         h1 {
             color: #ff1e00;
-            font-size: 2.5rem;
+            font-size: 2.2rem;
             text-transform: uppercase;
-            letter-spacing: 2px;
-            margin-bottom: 20px;
+            letter-spacing: 3px;
+            text-align: center;
+            margin-bottom: 24px;
         }
+
         form {
-            background-color: #1e1e1e;
-            padding: 20px;
+            background: #1a1a1a;
+            border: 1px solid #2a2a2a;
             border-radius: 10px;
-            width: 50%;
-            margin: auto;
-            box-shadow: 0 0 15px rgba(255, 30, 0, 0.5);
+            padding: 24px;
+            max-width: 600px;
+            margin: 0 auto 32px;
+            box-shadow: 0 0 20px rgba(255, 30, 0, 0.25);
         }
+
+        .form-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+        }
+
+        .form-group {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
         label {
-            display: block;
+            font-size: 0.8rem;
             font-weight: bold;
-            margin: 10px 0 5px;
+            color: #aaa;
+            text-transform: uppercase;
+            letter-spacing: 1px;
         }
+
         input {
-            width: 90%;
-            padding: 10px;
-            margin-bottom: 10px;
-            border: 1px solid #ff1e00;
-            border-radius: 5px;
-            background-color: #252525;
+            padding: 10px 12px;
+            border: 1px solid #333;
+            border-radius: 6px;
+            background: #252525;
             color: white;
+            font-size: 0.95rem;
+            transition: border-color 0.2s;
         }
-        button {
-            background-color: #ff1e00;
+
+        input:focus {
+            outline: none;
+            border-color: #ff1e00;
+        }
+
+        .btn-row {
+            margin-top: 16px;
+            text-align: center;
+        }
+
+        button[type="submit"] {
+            background: linear-gradient(135deg, #ff1e00, #cc1800);
             color: white;
             font-size: 1rem;
-            padding: 10px 20px;
+            font-weight: bold;
+            padding: 12px 32px;
             border: none;
-            border-radius: 5px;
+            border-radius: 6px;
             cursor: pointer;
-            margin-top: 10px;
-            transition: 0.3s;
+            letter-spacing: 1px;
+            text-transform: uppercase;
+            transition: opacity 0.2s, transform 0.1s;
         }
-        button:hover {
-            background-color: #d41900;
+
+        button[type="submit"]:hover  { opacity: 0.9; transform: translateY(-1px); }
+        button[type="submit"]:active { transform: translateY(0); }
+        button[type="submit"]:disabled { opacity: 0.5; cursor: not-allowed; }
+
+        /* Chart grid */
+        #charts-section { display: none; }
+
+        .charts-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            max-width: 1400px;
+            margin: 0 auto;
         }
-        .result {
-            font-size: 1.5rem;
-            margin-top: 20px;
-            color: #ffcc00;
+
+        /* Full-width for the first chart (lap overview) */
+        .chart-wrapper:first-child {
+            grid-column: 1 / -1;
         }
-        .graph-container {
-            margin-top: 20px;
-            background-color: #1e1e1e;
-            padding: 20px;
+
+        .chart-wrapper {
+            background: #1a1a1a;
+            border: 1px solid #2a2a2a;
             border-radius: 10px;
-            width: 60%;
-            margin: auto;
-            box-shadow: 0 0 15px rgba(255, 30, 0, 0.5);
+            padding: 16px;
+            box-shadow: 0 0 12px rgba(255, 30, 0, 0.1);
         }
-        .error {
+
+        .chart-wrapper h3 {
+            font-size: 0.85rem;
+            color: #888;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 8px;
+        }
+
+        .chart-div {
+            width: 100%;
+            height: 300px;
+        }
+
+        /* Loading spinner */
+        .loading {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            height: 300px;
+            color: #555;
+            font-size: 0.9rem;
+            gap: 10px;
+        }
+
+        .spinner {
+            width: 20px;
+            height: 20px;
+            border: 2px solid #333;
+            border-top-color: #ff1e00;
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+        }
+
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        .chart-error {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            height: 300px;
             color: #ff4c4c;
-            font-size: 1.2rem;
-            margin-top: 10px;
+            font-size: 0.9rem;
+            text-align: center;
+            padding: 16px;
         }
     </style>
 </head>
 <body>
-    <h1>F1 Speed Plot</h1>
-    <form method="POST">
-        <label for="year">Year:</label>
-        <input type="text" name="year" id="year" required><br>
+    <h1>F1 Telemetry Dashboard</h1>
 
-        <label for="gp">Grand Prix:</label>
-        <input type="text" name="gp" id="gp" required><br>
-
-        <label for="session_type">Session Type:</label>
-        <input type="text" name="session_type" id="session_type" required><br>
-
-        <label for="driver">Driver:</label>
-        <input type="text" name="driver" id="driver" required><br>
-
-        <label for="lap_number">Lap Number:</label>
-        <input type="number" name="lap_number" id="lap_number" required><br>
-
-        <button type="submit">Generate Plot</button>
+    <form id="telemetry-form">
+        <div class="form-grid">
+            <div class="form-group">
+                <label for="year">Year</label>
+                <input type="number" id="year" name="year" placeholder="2024" required>
+            </div>
+            <div class="form-group">
+                <label for="gp">Grand Prix</label>
+                <input type="text" id="gp" name="gp" placeholder="Monaco" required>
+            </div>
+            <div class="form-group">
+                <label for="session_type">Session Type</label>
+                <input type="text" id="session_type" name="session_type" placeholder="R" required>
+            </div>
+            <div class="form-group">
+                <label for="driver">Driver</label>
+                <input type="text" id="driver" name="driver" placeholder="VER" required>
+            </div>
+            <div class="form-group" style="grid-column: 1 / -1;">
+                <label for="lap_number">Lap Number</label>
+                <input type="number" id="lap_number" name="lap_number" placeholder="10" required>
+            </div>
+        </div>
+        <div class="btn-row">
+            <button type="submit" id="submit-btn">Generate Telemetry</button>
+        </div>
     </form>
-    {% if graph0_html %}
-        <div class="graph-container">
-            {{ graph0_html | safe }}
-        </div>
-    {% endif %}
 
-    {% if graph_html %}
-        <div class="graph-container">
-            {{ graph_html | safe }}
+    <section id="charts-section">
+        <div class="charts-grid">
+            <div class="chart-wrapper">
+                <h3>All Laps Overview</h3>
+                <div id="chart-laps" class="chart-div"></div>
+            </div>
+            <div class="chart-wrapper">
+                <h3>Speed</h3>
+                <div id="chart-speed" class="chart-div"></div>
+            </div>
+            <div class="chart-wrapper">
+                <h3>Throttle</h3>
+                <div id="chart-throttle" class="chart-div"></div>
+            </div>
+            <div class="chart-wrapper">
+                <h3>Brake</h3>
+                <div id="chart-brake" class="chart-div"></div>
+            </div>
+            <div class="chart-wrapper">
+                <h3>RPM</h3>
+                <div id="chart-rpm" class="chart-div"></div>
+            </div>
+            <div class="chart-wrapper">
+                <h3>DRS</h3>
+                <div id="chart-drs" class="chart-div"></div>
+            </div>
+            <div class="chart-wrapper">
+                <h3>Gear</h3>
+                <div id="chart-gear" class="chart-div"></div>
+            </div>
         </div>
-    {% endif %}
+    </section>
 
-    {% if graph2_html %}
-        <div class="graph-container">
-            {{ graph2_html | safe }}
-        </div>
-    {% endif %}
+    <script>
+        const DARK_LAYOUT = {
+            paper_bgcolor: '#1a1a1a',
+            plot_bgcolor:  '#1a1a1a',
+            font:          { color: '#ccc', size: 11 },
+            margin:        { t: 36, r: 16, b: 48, l: 56 },
+            xaxis:         { gridcolor: '#2a2a2a', zerolinecolor: '#333', title: { text: 'Time (s)', font: { color: '#888' } } },
+            yaxis:         { gridcolor: '#2a2a2a', zerolinecolor: '#333' },
+        };
 
-    {% if graph3_html %}
-        <div class="graph-container">
-            {{ graph3_html | safe }}
-        </div>
-    {% endif %}
+        const PLOTLY_CONFIG = { responsive: true, displayModeBar: false };
 
-    {% if graph4_html %}
-        <div class="graph-container">
-            {{ graph4_html | safe }}
-        </div>
-    {% endif %}
+        const CHANNELS = [
+            { endpoint: '/api/telemetry/laps',     divId: 'chart-laps',     color: '#ff6b6b' },
+            { endpoint: '/api/telemetry/speed',    divId: 'chart-speed',    color: '#ff1e00' },
+            { endpoint: '/api/telemetry/throttle', divId: 'chart-throttle', color: '#00d4aa' },
+            { endpoint: '/api/telemetry/brake',    divId: 'chart-brake',    color: '#ffcc00' },
+            { endpoint: '/api/telemetry/rpm',      divId: 'chart-rpm',      color: '#a78bfa' },
+            { endpoint: '/api/telemetry/drs',      divId: 'chart-drs',      color: '#38bdf8' },
+            { endpoint: '/api/telemetry/gear',     divId: 'chart-gear',     color: '#fb923c' },
+        ];
 
-    {% if graph5_html %}
-        <div class="graph-container">
-            {{ graph5_html | safe }}
-        </div>
-    {% endif %}
+        function showLoading(divId) {
+            document.getElementById(divId).innerHTML =
+                `<div class="loading"><div class="spinner"></div>Loading…</div>`;
+        }
 
-    {% if graph6_html %}
-        <div class="graph-container">
-            {{ graph6_html | safe }}
-        </div>
-    {% endif %}
+        function showError(divId, message) {
+            document.getElementById(divId).innerHTML =
+                `<div class="chart-error">${message}</div>`;
+        }
 
-    {% if error_message %}
-        <p class="error">{{ error_message }}</p>
-    {% endif %}
-    
+        async function fetchAndRender(endpoint, divId, color, params) {
+            showLoading(divId);
+            try {
+                const res  = await fetch(`${endpoint}?${params}`);
+                const data = await res.json();
+
+                if (!res.ok || data.error) {
+                    showError(divId, data.error || 'Unknown error');
+                    return;
+                }
+
+                // Use laps chart's x-axis label differently
+                const isLaps = endpoint.includes('/laps');
+                const layout = {
+                    ...DARK_LAYOUT,
+                    title: { text: data.title, font: { color: '#ddd', size: 12 } },
+                    xaxis: {
+                        ...DARK_LAYOUT.xaxis,
+                        title: { text: isLaps ? 'Lap Number' : 'Time (s)', font: { color: '#888' } },
+                    },
+                    yaxis: {
+                        ...DARK_LAYOUT.yaxis,
+                        title: { text: data.yaxis, font: { color: '#888' } },
+                    },
+                };
+
+                const trace = {
+                    x:    data.x,
+                    y:    data.y,
+                    type: 'scattergl',
+                    mode: data.mode || 'lines',
+                    name: data.label,
+                    line: { color, width: 1.5 }
+                };
+
+                // Plotly throws "Cannot use 'in' operator to search for 'line' in undefined"
+                // if we pass `marker: undefined`. Only add marker if we explicitly need it.
+                if (data.mode === 'lines+markers') {
+                    trace.marker = { color, size: 4 };
+                }
+
+                // Explicitly clear the loading spinner before handing the div to Plotly
+                document.getElementById(divId).innerHTML = '';
+                Plotly.newPlot(divId, [trace], layout, PLOTLY_CONFIG);
+
+            } catch (err) {
+                showError(divId, `Request failed: ${err.message}`);
+            }
+        }
+
+        document.getElementById('telemetry-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+
+            const btn = document.getElementById('submit-btn');
+            btn.disabled = true;
+            btn.textContent = 'Loading…';
+
+            const params = new URLSearchParams({
+                year:         document.getElementById('year').value,
+                gp:           document.getElementById('gp').value,
+                session_type: document.getElementById('session_type').value,
+                driver:       document.getElementById('driver').value,
+                lap_number:   document.getElementById('lap_number').value,
+            });
+
+            // Show the charts section immediately with loading spinners
+            document.getElementById('charts-section').style.display = 'block';
+
+            // Fire all 7 requests in parallel — each renders independently as it arrives
+            await Promise.all(
+                CHANNELS.map(({ endpoint, divId, color }) =>
+                    fetchAndRender(endpoint, divId, color, params)
+                )
+            );
+
+            btn.disabled = false;
+            btn.textContent = 'Generate Telemetry';
+        });
+    </script>
 </body>
 </html>

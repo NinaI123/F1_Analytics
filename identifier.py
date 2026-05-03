@@ -5,9 +5,7 @@ import os
 
 class Identify():
     def __init__(self):
-        cache_path = os.path.join(os.getcwd(), "cache")
-        os.makedirs(cache_path, exist_ok=True)
-        f1.Cache.enable_cache(cache_path) 
+        pass  # No FastF1 sessions are loaded here — cache setup not needed
 
 # Function to Predict a New Image
     def predict_f1_car(self, image_path, model, labels_dict):

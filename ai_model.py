@@ -1,210 +1,174 @@
-import fastf1 as f1
+"""
+ai_model.py — Inference only. No training, no data fetching.
+
+Loads the 5 pkl files saved by train_model.py once at startup,
+then predicts lap times instantly from user inputs.
+
+Run order (one time, offline):
+    python data_builder.py     # builds f1_training_data.csv
+    python train_model.py      # builds lap_model.pkl + encoder pkls
+
+Then just start the Flask app normally.
+"""
+
 import pandas as pd
+import joblib
 import os
-from sklearn.preprocessing import LabelEncoder
-from sklearn.model_selection import train_test_split
-from sklearn.ensemble import RandomForestRegressor
-from sklearn.metrics import mean_absolute_error
+
+REQUIRED_FILES = [
+    "lap_model.pkl",
+    "compound_encoder.pkl",
+    "driver_encoder.pkl",
+    "gp_encoder.pkl",
+    "lap_feature_cols.pkl",
+]
+
+# Short-name → full trained name for Grand Prix.
+# Keys are UPPERCASED so matching is always case-insensitive.
+GP_ALIASES = {
+    "MONACO":          "Monaco Grand Prix",
+    "CHINA":           "Chinese Grand Prix",
+    "CHINESE":         "Chinese Grand Prix",
+    "BAHRAIN":         "Bahrain Grand Prix",
+    "AUSTRALIA":       "Australian Grand Prix",
+    "AUSTRIAN":        "Austrian Grand Prix",
+    "AUSTRIA":         "Austrian Grand Prix",
+    "SPAIN":           "Spanish Grand Prix",
+    "SPANISH":         "Spanish Grand Prix",
+    "BRITAIN":         "British Grand Prix",
+    "BRITISH":         "British Grand Prix",
+    "UK":              "British Grand Prix",
+    "HUNGARY":         "Hungarian Grand Prix",
+    "HUNGARIAN":       "Hungarian Grand Prix",
+    "ITALY":           "Italian Grand Prix",
+    "ITALIAN":         "Italian Grand Prix",
+    "RUSSIA":          "Russian Grand Prix",
+    "RUSSIAN":         "Russian Grand Prix",
+    "TURKEY":          "Turkish Grand Prix",
+    "TURKISH":         "Turkish Grand Prix",
+    "USA":             "United States Grand Prix",
+    "US":              "United States Grand Prix",
+    "UNITED STATES":   "United States Grand Prix",
+    "MEXICO":          "Mexico City Grand Prix",
+    "MEXICAN":         "Mexico City Grand Prix",
+    "BRAZIL":          "São Paulo Grand Prix",
+    "BRAZILIAN":       "São Paulo Grand Prix",
+    "SAO PAULO":       "São Paulo Grand Prix",
+    "ABU DHABI":       "Abu Dhabi Grand Prix",
+    "QATAR":           "Qatar Grand Prix",
+    "SAUDI":           "Saudi Arabian Grand Prix",
+    "SAUDI ARABIA":    "Saudi Arabian Grand Prix",
+    "SINGAPORE":       "Singapore Grand Prix",
+    "JAPAN":           "Japanese Grand Prix",
+    "JAPANESE":        "Japanese Grand Prix",
+    "CANADA":          "Canadian Grand Prix",
+    "CANADIAN":        "Canadian Grand Prix",
+    "DUTCH":           "Dutch Grand Prix",
+    "NETHERLANDS":     "Dutch Grand Prix",
+    "MIAMI":           "Miami Grand Prix",
+    "LAS VEGAS":       "Las Vegas Grand Prix",
+    "IMOLA":           "Emilia Romagna Grand Prix",
+    "EMILIA ROMAGNA":  "Emilia Romagna Grand Prix",
+    "STYRIA":          "Styrian Grand Prix",
+    "STYRIAN":         "Styrian Grand Prix",
+    "EIFEL":           "Eifel Grand Prix",
+    "TUSCANY":         "Tuscan Grand Prix",
+    "TUSCAN":          "Tuscan Grand Prix",
+    "SAKHIR":          "Sakhir Grand Prix",
+    "AZERBAIJAN":      "Azerbaijan Grand Prix",
+    "BAKU":            "Azerbaijan Grand Prix",
+    "PORTUGAL":        "Portuguese Grand Prix",
+    "PORTUGUESE":      "Portuguese Grand Prix",
+}
 
 
 class LapPredict:
     def __init__(self):
-        cache_path = os.path.join(os.getcwd(), "cache")
-        os.makedirs(cache_path, exist_ok=True)
-        f1.Cache.enable_cache(cache_path)
+        # Check all model files exist before the server even starts serving
+        missing = [f for f in REQUIRED_FILES if not os.path.exists(f)]
+        if missing:
+            raise FileNotFoundError(
+                f"Missing model files: {missing}\n"
+                "Run data_builder.py then train_model.py first."
+            )
 
-    def lap_predict_model(self, year , gp, session_type, driver, lapNumber, stint, compound, airtemp, humidity, tracktemp, tyrelife ,speedI1 , speedI2, speedFL):
-        year = int(year)
-        lapNumber = int(lapNumber)
+        self.model        = joblib.load("lap_model.pkl")
+        self.compound_enc = joblib.load("compound_encoder.pkl")
+        self.driver_enc   = joblib.load("driver_encoder.pkl")
+        self.gp_enc       = joblib.load("gp_encoder.pkl")
+        self.feature_cols = joblib.load("lap_feature_cols.pkl")
 
-        session = f1.get_session(year, gp, session_type)
-        session.load()
+        print("[LapPredict] Models loaded. Ready to predict.")
 
-        driver_laps = session.laps.pick_driver(driver)
+    # ── Private helper ────────────────────────────────────────────────────────
+    def _encode(self, encoder, raw_value: str, label_name: str) -> int:
+        """
+        Encode a single string value using a fitted LabelEncoder.
 
-        df = driver_laps[['LapNumber', 'LapTime', 'Stint', 'Compound', 'TyreLife', 'SpeedI1', 'SpeedI2', 'SpeedFL']]
-        df['LapTime'] = df['LapTime'].dt.total_seconds()
+        Resolution order:
+          1. For GP: apply the GP_ALIASES short-name map (case-insensitive key).
+          2. Try an exact match against encoder.classes_.
+          3. Fall back to a case-insensitive match (title-case GP names stored in
+             the encoder are found even if the user typed 'MONACO GRAND PRIX').
+          4. Raise ValueError with the full known-values list if still no match.
+        """
+        value = raw_value.strip() if isinstance(raw_value, str) else str(raw_value)
 
-        weather_data = session.weather_data[['Time', 'AirTemp', 'Humidity', 'TrackTemp']]
+        # Step 1 — alias map for GP shortnames
+        if label_name == "GrandPrix":
+            value = GP_ALIASES.get(value.upper(), value)
 
-        weather_info = []
-        for index, lap in driver_laps.iterrows():
-            closest_time_index = (weather_data['Time'] - lap['LapStartTime']).abs().argmin()
-            closest_time = weather_data.iloc[closest_time_index]
-            weather_info.append(closest_time[['Time', 'AirTemp', 'Humidity', 'TrackTemp']])
+        # Step 2 — exact match
+        if value not in encoder.classes_:
+            # Step 3 — case-insensitive fallback
+            upper_map = {c.upper(): c for c in encoder.classes_}
+            value = upper_map.get(value.upper(), value)
 
-        weather_info_df = pd.DataFrame(weather_info)
-        merged_df = pd.concat([df, weather_info_df], axis=1)
-        merged_df.drop(columns=['Time'], inplace=True)
-        merged_df.dropna(inplace=True)
+        # Step 4 — error with known list
+        if value not in encoder.classes_:
+            known = sorted(encoder.classes_.tolist())
+            raise ValueError(
+                f"Unknown {label_name}: '{raw_value}'. "
+                f"Known values: {known}"
+            )
+        return int(encoder.transform([value])[0])
 
-        encoder = LabelEncoder()
-        encoder.fit(merged_df['Compound'])
+    # ── Public prediction method (interface unchanged from old ai_model.py) ───
+    def lap_predict_model(
+        self,
+        year, gp, session_type, driver,       # session_type not used as feature
+        lapNumber, stint, compound,
+        airtemp, humidity, tracktemp, tyrelife,
+        speedI1, speedI2, speedFL,
+    ):
+        """
+        Predict a lap time in seconds. Returns a float on success,
+        or a descriptive error string if encoding fails.
+        session_type is accepted for interface compatibility but ignored —
+        the model was trained on Race session data.
+        """
+        try:
+            compound_code = self._encode(self.compound_enc, compound,  "Compound")
+            driver_code   = self._encode(self.driver_enc,   driver,    "Driver")
+            gp_code       = self._encode(self.gp_enc,       gp,        "GrandPrix")
+        except ValueError as e:
+            return f"Input error: {e}"
 
-        merged_df['Compound'] = encoder.transform(merged_df['Compound'])
+        row = pd.DataFrame([{
+            "Year":      int(year),
+            "GrandPrix": gp_code,
+            "Driver":    driver_code,
+            "LapNumber": int(lapNumber),
+            "Stint":     int(stint),
+            "Compound":  compound_code,
+            "TyreLife":  int(tyrelife),
+            "SpeedI1":   float(speedI1),
+            "SpeedI2":   float(speedI2),
+            "SpeedFL":   float(speedFL),
+            "AirTemp":   float(airtemp),
+            "Humidity":  float(humidity),
+            "TrackTemp": float(tracktemp),
+        }])[self.feature_cols]   # enforce column order seen during training
 
-        X = merged_df.drop(columns=['LapTime'])
-        y = merged_df['LapTime']
-
-        X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2, random_state=42)
-
-        model = RandomForestRegressor(n_estimators=100, random_state=42)
-        model.fit(X_train, y_train)
-
-        y_pred = model.predict(X_test)
-        mae = mean_absolute_error(y_test, y_pred)
-        print(f"Mean Absolute Error: {mae:.2f} seconds")
-
-        # Convert inputs to proper types
-        stint = int(stint)
-        airtemp = float(airtemp)
-        humidity = float(humidity)
-        tracktemp = float(tracktemp)
-        tyrelife = int(tyrelife)
-        speedI1 = float(speedI1)
-        speedI2 = float(speedI2)
-        speedFL = float(speedFL)
-
-        new_data = pd.DataFrame({
-            'LapNumber': [lapNumber],
-            'Stint': [stint],
-            'Compound': [encoder.transform([compound])[0]],
-            'AirTemp': [airtemp],
-            'Humidity': [humidity],
-            'TrackTemp': [tracktemp],
-            'TyreLife': [tyrelife],
-            'SpeedI1': [speedI1],
-            'SpeedI2': [speedI2],
-            'SpeedFL': [speedFL]
-        })
-
-        new_data = new_data[X_train.columns]
-
-        predicted_lap_time = model.predict(new_data)
-
-        return round(float(predicted_lap_time[0]), 3)  # Fixed: returns clean float
-
-
-
-#     def lap_predict_model(self, year , gp, session_type, driver, lapNumber, stint, compound, airtemp, humidity, tracktemp, tyrelife ,speedI1 , speedI2, speedFL):
-# # Load session data for the 2023 Monaco race (change to the race you want)
-#         year = int(year)
-#         lapNumber = int(lapNumber)
-       
-#         session = f1.get_session(year,gp,session_type)
-#         session.load()
-
-#         # Get the laps data for Max Verstappen (or any other driver)
-#         driver_laps = session.laps.pick_driver(driver)
-
-#         # Selecting relevant columns from the driver laps data
-#         df = driver_laps[['LapNumber', 'LapTime', 'Stint', 'Compound', 'TyreLife', 'SpeedI1', 'SpeedI2', 'SpeedFL']]
-
-#         # Convert LapTime to seconds
-#         df['LapTime'] = df['LapTime'].dt.total_seconds()
-
-#         # Get the weather data for the session
-#         weather_data = session.weather_data[['Time', 'AirTemp', 'Humidity', 'TrackTemp']]
-
-#         # Print the first few rows of driver laps and weather data for verification
-#         print("Driver Laps Data:")
-#         print(df.head())
-
-#         print("Weather Data:")
-#         print(weather_data.head())
-
-#         # Merge driver laps data with the weather data based on the nearest time
-#         weather_info = []
-
-#         for index, lap in driver_laps.iterrows():
-#             # Find the closest weather time to the LapStartTime
-#             closest_time_index = (weather_data['Time'] - lap['LapStartTime']).abs().argmin()
-#             closest_time = weather_data.iloc[closest_time_index]
-#             weather_info.append(closest_time[['Time', 'AirTemp', 'Humidity', 'TrackTemp']])
-
-#         # Convert weather_info to a DataFrame
-#         weather_info_df = pd.DataFrame(weather_info)
-
-#         # Merge the weather data with the driver laps data
-#         merged_df = pd.concat([df, weather_info_df], axis=1)
-
-#         # Drop 'Time' column as it's no longer needed
-#         merged_df.drop(columns=['Time'], inplace=True)
-
-#         # Remove any rows with missing values
-#         merged_df.dropna(inplace=True)
-
-#         # Convert tire compound into a numeric value using LabelEncoder
-#         encoder = LabelEncoder()
-#         encoder.fit(merged_df['Compound'])  # Ensure it has seen all 'Compound' values
-#         # print("Unique values in 'Compound' column:", merged_df['Compound'].unique())
-
-#         # Convert 'Compound' into numeric values in the merged_df
-#         merged_df['Compound'] = encoder.transform(merged_df['Compound'])
-#         # print("Classes learned by encoder:", encoder.classes_)
-#         # print(merged_df['Compound'].value_counts())
-#         # print(merged_df['Compound'].head())
-
-#         # Features (all columns except LapTime) and target (LapTime)
-#         X = merged_df.drop(columns=['LapTime'])
-#         y = merged_df['LapTime']
-
-#         # Split the data into training and testing sets
-#         X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2, random_state=42)
-
-#         # Create a Random Forest Regressor model
-#         model = RandomForestRegressor(n_estimators=100, random_state=42)
-
-#         # Train the model
-#         model.fit(X_train, y_train)
-
-#         # Evaluate model performance
-#         y_pred = model.predict(X_test)
-#         mae = mean_absolute_error(y_test, y_pred)
-#         print(f"Mean Absolute Error: {mae:.2f} seconds")
-
-#         # Predict lap time for new data
-#         # Ensure the new data matches the feature columns of X_train
-
-#         stint = int(stint)
-#         airtemp = float(airtemp)
-#         humidity = float(humidity)
-#         tracktemp = float(tracktemp)
-#         tyrelife = int(tyrelife)
-#         speedI1 = float(speedI1)
-#         speedI2 = float(speedI2)
-#         speedFL = float(speedFL)
-#         new_data = pd.DataFrame({
-#             'LapNumber': [lapNumber],
-#             'Stint': [stint],
-#             'Compound': [encoder.transform([compound])[0]],  # Convert 'INTERMEDIATE' to numeric
-#             'AirTemp': [airtemp],
-#             'Humidity': [humidity],
-#             'TrackTemp': [tracktemp],
-#             'TyreLife': [tyrelife],
-#             'SpeedI1': [speedI1],
-#             'SpeedI2':[speedI2],
-#             'SpeedFL': [speedFL]
-#         })
-
-#         # Ensure the new data is in the same order and contains the same features as X_train
-#         new_data = new_data[X_train.columns]  # This guarantees the order is the same
-
-#         # Predicting the lap time using the trained model
-#         predicted_lap_time = model.predict(new_data)
-#         result = predicted_lap_time
-#         return result
-
-
-        #  new_data = pd.DataFrame({
-        #     'LapNumber': [20],
-        #     'Stint': [3],
-        #     'Compound': encoder.transform(['INTERMEDIATE'])[0],  # Convert 'INTERMEDIATE' to numeric
-        #     'AirTemp': [25],
-        #     'Humidity': [60],
-        #     'TrackTemp': [40],
-        #     'TyreLife': [5],
-        #     'SpeedI1': [280],
-        #     'SpeedI2': [250],
-        #     'SpeedFL': [310]
-        # })
+        predicted = self.model.predict(row)
+        return round(float(predicted[0]), 3)

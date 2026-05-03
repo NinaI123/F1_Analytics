@@ -1,0 +1,23 @@
+# F1 Analytics — Python dependencies
+# Install with: pip install -r requirements.txt
+
+# Web framework
+fastapi
+uvicorn[standard]
+python-multipart
+jinja2
+
+# Data & ML
+fastf1
+pandas
+numpy
+scikit-learn
+xgboost
+joblib
+
+# Image recognition
+tensorflow
+Pillow
+
+# File upload sanitisation (kept from Flask era, standalone utility)
+werkzeug
